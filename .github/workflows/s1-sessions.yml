@@ -1,0 +1,45 @@
+name: s1-sessions
+on:
+  push:
+    branches: [sec-s1-flowise-1203]
+permissions:
+  contents: read
+concurrency:
+  group: sec-s1-flowise-1203
+  cancel-in-progress: true
+jobs:
+  build-start-shot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      HOST: 127.0.0.1
+      PORT: "3000"
+      DISABLE_FLOWISE_TELEMETRY: "true"
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Clone the fork and build it
+        run: bash scripts/build.sh
+      - name: Service test (jest), only when the fork branch has it
+        run: bash scripts/jest.sh
+      - name: Start the built server
+        run: bash scripts/start.sh
+      - name: Screenshots
+        run: bash scripts/shot.sh
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Stop
+        if: always()
+        run: bash scripts/stop.sh
